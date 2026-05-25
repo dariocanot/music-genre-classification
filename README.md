@@ -1,5 +1,5 @@
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/q8ehZwh-)
-# Deep Learning Project Title (replace it by the title of your project)
+# Music Genere Classification
 Write here a short summary about your project. The text must include a short introduction and the targeted goals
 
 ## Code structure
@@ -21,7 +21,9 @@ python main.py
 
 
 ## Contributors
-Write here the name and UAB mail of the group members
+David Trueba Periago 1745494@uab.cat
+Dario Cano Torres 1745455@uab.cat
+Noel Montoya Xandri 1748029@uab.cat
 
 Neural Networks and Deep Learning
 BSc Artificial Intelligence
