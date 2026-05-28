@@ -3,7 +3,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
 import torch.nn as nn
-from models.models import AudioANN, BaselineCNN
+from models.models import AudioANN, ImprovedCNN
 
 class FMADataset(Dataset):
     """
@@ -117,17 +117,13 @@ def make(config, data_dir="./data", device="cuda"):
         # ANN expects flattened or 2D (frames, mel_bands) input
         ann_input_shape = (input_shape[1], input_shape[2])
         model = AudioANN(input_shape=ann_input_shape, classes=classes).to(device)
-    elif config.model_type == 'crnn':
-        from models.models import AudioCRNN
-        model = AudioCRNN(
+    else:
+        # Default to ImprovedCNN
+        model = ImprovedCNN(
             input_shape=input_shape,
             classes=classes,
-            hidden_dim=getattr(config, "hidden_dim", 128),
-            num_layers=getattr(config, "num_layers", 2)
+            dropout=getattr(config, "dropout", 0.3)
         ).to(device)
-    else:
-        # Default to CNN
-        model = BaselineCNN(input_shape=input_shape, classes=classes).to(device)
         
     print(f"Instantiated model type: '{config.model_type}' on device '{device}'")
     print(model)
