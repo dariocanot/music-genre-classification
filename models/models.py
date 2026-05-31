@@ -31,6 +31,126 @@ class AudioANN(nn.Module):
         return self.network(x)
 
 
+class BaselineCNN(nn.Module):
+    """
+    Standard Feedforward 2D Convolutional Neural Network (CNN) for Mel-spectrogram classification.
+    Acts as a lightweight baseline for SimpleCNN.
+    """
+    def __init__(self, input_shape, classes=8):
+        super(BaselineCNN, self).__init__()
+        # input_shape should be (channels, frames, mel_bands) e.g. (1, 130, 128)
+        self.features = nn.Sequential(
+            # Block 1
+            nn.Conv2d(1, 32, kernel_size=3, padding=1),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            
+            # Block 2
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            
+            # Block 3
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            
+            # Block 4
+            nn.Conv2d(128, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2)
+        )
+        
+        # Calculate intermediate flat dimensions dynamically
+        dummy_input = torch.zeros(1, *input_shape)
+        with torch.no_grad():
+            dummy_out = self.features(dummy_input)
+        self.num_flatten = dummy_out.numel()
+        
+        self.classifier = nn.Sequential(
+            nn.Linear(self.num_flatten, 256),
+            nn.ReLU(inplace=True),
+            nn.Dropout(0.5),
+            nn.Linear(256, classes)
+        )
+        
+    def forward(self, x):
+        x = self.features(x)
+        x = torch.flatten(x, 1)
+        x = self.classifier(x)
+        return x
+
+
+class SimpleCNN(nn.Module):
+    """
+    Simple 2D CNN architecture for Mel-spectrogram music genre classification.
+    
+    Structure:
+        Input: (B, 1, 130, 128) mel-spectrogram
+        ↓
+        Conv Block 1: 1→32 channels (ReLU + BatchNorm + MaxPool)
+        ↓
+        Conv Block 2: 32→64 channels (ReLU + BatchNorm + MaxPool)
+        ↓
+        Conv Block 3: 64→128 channels (ReLU + BatchNorm + MaxPool)
+        ↓
+        GlobalAvgPool
+        ↓
+        FC Head: 128→64→classes
+    """
+    def __init__(self, input_shape, classes=8, dropout=0.3):
+        super(SimpleCNN, self).__init__()
+        
+        # Conv Block 1
+        self.conv1 = nn.Sequential(
+            nn.Conv2d(1, 32, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+        
+        # Conv Block 2
+        self.conv2 = nn.Sequential(
+            nn.Conv2d(32, 64, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+        
+        # Conv Block 3
+        self.conv3 = nn.Sequential(
+            nn.Conv2d(64, 128, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+        
+        # Global Average Pooling
+        self.global_pool = nn.AdaptiveAvgPool2d(1)
+        
+        # Fully Connected Head
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(128, 64, bias=False),
+            nn.BatchNorm1d(64),
+            nn.ReLU(inplace=True),
+            nn.Dropout(dropout),
+            nn.Linear(64, classes),
+        )
+    
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.conv2(x)
+        x = self.conv3(x)
+        x = self.global_pool(x)
+        x = self.classifier(x)
+        return x
+
+
 
 
 

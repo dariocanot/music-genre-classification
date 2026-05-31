@@ -3,7 +3,26 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
 import torch.nn as nn
-from models.models import AudioANN, ImprovedCNN
+# Import model architectures safely to handle any that might be missing in models.py
+try:
+    from models.models import AudioANN
+except ImportError:
+    AudioANN = None
+
+try:
+    from models.models import ImprovedCNN
+except ImportError:
+    ImprovedCNN = None
+
+try:
+    from models.models import SimpleCNN
+except ImportError:
+    SimpleCNN = None
+
+try:
+    from models.models import BaselineCNN
+except ImportError:
+    BaselineCNN = None
 
 class FMADataset(Dataset):
     """
@@ -34,6 +53,11 @@ class FMADataset(Dataset):
         # Add channel dimension for CNN: (1, frames, mel_bands)
         x = np.expand_dims(x, axis=0)
         
+        # Per-sample standardization (z-score normalization).
+        # Normalizes each sample independently — better than fixed min-max
+        # because it adapts to actual feature distributions per sample.
+        x = (x - x.mean()) / (x.std() + 1e-6)
+        
         x_tensor = torch.tensor(x, dtype=torch.float32)
         y_tensor = torch.tensor(y, dtype=torch.long)
         
@@ -41,6 +65,28 @@ class FMADataset(Dataset):
             x_tensor = self.transform(x_tensor)
             
         return x_tensor, y_tensor
+
+
+class SimpleAugment(torch.nn.Module):
+    """Simple, effective data augmentation: time shift + random gain."""
+    def __init__(self, prob=0.5):
+        super().__init__()
+        self.prob = prob  # Probability of applying each augmentation
+
+    def forward(self, x):
+        # x shape: (1, frames, mel_bands)
+
+        # 1. Random time shift (small, ±1 to 3 frames)
+        if np.random.random() < self.prob:
+            shift = np.random.randint(-3, 4)  # -3 to +3
+            x = torch.roll(x, shift, dims=1)  # Roll along time axis
+
+        # 2. Random gain (volume variation)
+        if np.random.random() < self.prob:
+            gain = np.random.uniform(0.9, 1.1)
+            x = x * gain
+
+        return x
 
 
 def get_data(data_dir, split="training", transform=None):
@@ -65,39 +111,12 @@ def make(config, data_dir="./data", device="cuda"):
     """
     Instantiate datasets, loaders, models, criteria, and optimizers based on config.
     """
-    # Dynamic Augmentation for Training
+    from sklearn.utils.class_weight import compute_class_weight
+
+    # Simple augmentation only (time shift + random gain)
     train_transform = None
-    if getattr(config, "augment", False):
-        import torchaudio.transforms as T
-        import torchvision.transforms as torchvision_transforms
-        
-        class SpecAugment(torch.nn.Module):
-            def __init__(self, freq_mask_param=15, time_mask_param=35):
-                super().__init__()
-                self.freq_mask = T.FrequencyMasking(freq_mask_param=freq_mask_param)
-                self.time_mask = T.TimeMasking(time_mask_param=time_mask_param)
-            def forward(self, x):
-                # x shape: (1, Time, Freq)
-                # Transpose to (1, Freq, Time) for torchaudio masking
-                x = x.transpose(-2, -1)
-                x = self.freq_mask(x)
-                x = self.time_mask(x)
-                # Transpose back to (1, Time, Freq)
-                x = x.transpose(-2, -1)
-                return x
-                
-        class AddNoise(torch.nn.Module):
-            def __init__(self, noise_level=0.02):
-                super().__init__()
-                self.noise_level = noise_level
-            def forward(self, x):
-                noise = torch.randn_like(x) * self.noise_level
-                return x + noise
-                
-        train_transform = torchvision_transforms.Compose([
-            SpecAugment(),
-            AddNoise()
-        ])
+    if getattr(config, "augment", True):
+        train_transform = SimpleAugment(prob=0.5)
 
     # Load Training and Validation datasets
     train_dataset = get_data(data_dir, split="training", transform=train_transform)
@@ -112,23 +131,53 @@ def make(config, data_dir="./data", device="cuda"):
     
     classes = len(train_dataset.mapping)
     
-    # Instantiate Model
+    # Model selection
     if config.model_type == 'ann':
+        if AudioANN is None:
+            raise ImportError("AudioANN class is not defined in models/models.py")
         # ANN expects flattened or 2D (frames, mel_bands) input
         ann_input_shape = (input_shape[1], input_shape[2])
         model = AudioANN(input_shape=ann_input_shape, classes=classes).to(device)
-    else:
-        # Default to ImprovedCNN
-        model = ImprovedCNN(
-            input_shape=input_shape,
-            classes=classes,
-            dropout=getattr(config, "dropout", 0.3)
-        ).to(device)
+    elif config.model_type == 'baseline':
+        if BaselineCNN is None:
+            raise ImportError("BaselineCNN class is not defined in models/models.py")
+        model = BaselineCNN(input_shape=input_shape, classes=classes).to(device)
+    elif config.model_type == 'improved':
+        if ImprovedCNN is None:
+            raise ImportError("ImprovedCNN class is not defined in models/models.py")
+        model = ImprovedCNN(input_shape=input_shape, classes=classes,
+                            dropout=getattr(config, "dropout", 0.3)).to(device)
+    else:  # default to 'simple' or fallback
+        if config.model_type == 'simple' and SimpleCNN is not None:
+            model = SimpleCNN(input_shape=input_shape, classes=classes,
+                              dropout=getattr(config, "dropout", 0.3)).to(device)
+        elif ImprovedCNN is not None:
+            # Fallback to improved if simple is not available
+            print("SimpleCNN not found. Falling back to ImprovedCNN.")
+            model = ImprovedCNN(input_shape=input_shape, classes=classes,
+                                dropout=getattr(config, "dropout", 0.3)).to(device)
+        else:
+            raise ImportError("Neither SimpleCNN nor ImprovedCNN is defined in models/models.py")
         
     print(f"Instantiated model type: '{config.model_type}' on device '{device}'")
     print(model)
     
-    criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    # Compute class weights to handle imbalanced datasets
+    class_weights = compute_class_weight(
+        'balanced',
+        classes=np.unique(train_dataset.y),
+        y=train_dataset.y
+    )
+    class_weights = torch.tensor(class_weights, dtype=torch.float32).to(device)
+    
+    criterion = nn.CrossEntropyLoss(weight=class_weights)
+    
+    # Simpler optimizer config
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.learning_rate,
+        weight_decay=config.weight_decay,
+        betas=(0.9, 0.999)
+    )
     
     return model, train_loader, val_loader, criterion, optimizer

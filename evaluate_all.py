@@ -14,13 +14,27 @@ import torch
 import torch.nn as nn
 from sklearn.metrics import classification_report, confusion_matrix
 from utils.utils import get_data, make_loader
-from models.models import SimpleCNN, BaselineCNN, AudioANN
+# Import model architectures safely to handle any that might be missing in models.py
+try:
+    from models.models import AudioANN
+except ImportError:
+    AudioANN = None
 
-# Try importing ImprovedCNN if it exists in the VM's models
 try:
     from models.models import ImprovedCNN
 except ImportError:
     ImprovedCNN = None
+
+try:
+    from models.models import SimpleCNN
+except ImportError:
+    SimpleCNN = None
+
+try:
+    from models.models import BaselineCNN
+except ImportError:
+    BaselineCNN = None
+
 
 
 @torch.no_grad()
@@ -75,20 +89,15 @@ def try_load_model(checkpoint_path, input_shape, classes, device):
     state_dict = torch.load(checkpoint_path, map_location=device, weights_only=True)
 
     # List of (name, constructor) to try
-    candidates = [
-        ("SimpleCNN", lambda: SimpleCNN(input_shape, classes=classes, dropout=0.3)),
-        ("BaselineCNN", lambda: BaselineCNN(input_shape, classes=classes)),
-        ("AudioANN", lambda: AudioANN((input_shape[1], input_shape[2]), classes=classes)),
-    ]
+    candidates = []
     if ImprovedCNN is not None:
-        # Try common constructor signatures
-        try:
-            candidates.insert(1, ("ImprovedCNN", lambda: ImprovedCNN(input_shape, classes=classes, dropout=0.3)))
-        except Exception:
-            try:
-                candidates.insert(1, ("ImprovedCNN", lambda: ImprovedCNN(input_shape, classes=classes)))
-            except Exception:
-                pass
+        candidates.append(("ImprovedCNN", lambda: ImprovedCNN(input_shape, classes=classes, dropout=0.3)))
+    if AudioANN is not None:
+        candidates.append(("AudioANN", lambda: AudioANN((input_shape[1], input_shape[2]), classes=classes)))
+    if SimpleCNN is not None:
+        candidates.append(("SimpleCNN", lambda: SimpleCNN(input_shape, classes=classes, dropout=0.3)))
+    if BaselineCNN is not None:
+        candidates.append(("BaselineCNN", lambda: BaselineCNN(input_shape, classes=classes)))
 
     for name, constructor in candidates:
         try:
