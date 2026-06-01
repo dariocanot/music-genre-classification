@@ -132,6 +132,22 @@ dmypy.json
 .idea/
 
 # Datasets
-fma_small.zip
-fma_metadata.zip
-data/
+# Preprocessed feature CSVs
+features_3_sec.csv
+features_30_sec.csv
+
+# Raw and processed dataset directories (match variants like "Data (1)")
+/data/
+Data*/
+Data\ \(1\)/
+
+# Original/raw media folders
+/images_original/
+/genres_original/
+
+# Script-generated cache and preprocessed numpy files
+data/gtzan_cache/
+data/*.npz
+
+# Other dataset artifacts
+features_*.csv

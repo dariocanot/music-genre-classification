@@ -1,0 +1,133 @@
+_wandb:
+    value:
+        cli_version: 0.24.2
+        e:
+            jwfvhvdh1bgir60skbvkrpu0qbuj0g6t:
+                args:
+                    - --model_type
+                    - resnet
+                    - --epochs
+                    - "50"
+                    - --batch_size
+                    - "32"
+                    - --data_dir
+                    - ./data
+                    - --difficulty_scale
+                    - "1.3"
+                    - --mixup_prob
+                    - "0.25"
+                    - --wandb_mode
+                    - online
+                codePath: train_improved.py
+                codePathLocal: train_improved.py
+                cpu_count: 24
+                cpu_count_logical: 24
+                cudaVersion: "12.4"
+                disk:
+                    /:
+                        total: "53675536384"
+                        used: "24895758336"
+                email: dariocanot@gmail.com
+                executable: /home/iadlG016/miniconda3/envs/dl-example/bin/python
+                git:
+                    commit: e1f2abdd4f319fd0848825ef7a1c2cd0a850f12b
+                    remote: https://github.com/ML-DL-Teaching/deep-learning-project-2026-ai_nndl_group_16.git
+                gpu: NVIDIA L40S-48Q
+                gpu_count: 1
+                gpu_nvidia:
+                    - architecture: Ada
+                      cudaCores: 18176
+                      memoryTotal: "51539607552"
+                      name: NVIDIA L40S-48Q
+                      uuid: GPU-4617f61b-2208-11f1-8d6f-8badbb587cc1
+                host: VM_IA_16
+                memory:
+                    total: "68579045376"
+                os: Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.10
+                program: train_improved.py
+                python: CPython 3.8.0
+                root: /home/iadlG016/deep-learning-project-2026-ai_nndl_group_16
+                startedAt: "2026-06-01T15:13:06.403344Z"
+                writerId: jwfvhvdh1bgir60skbvkrpu0qbuj0g6t
+        m: []
+        python_version: 3.8.0
+        t:
+            "1":
+                - 1
+                - 5
+                - 41
+                - 53
+            "2":
+                - 1
+                - 5
+                - 41
+                - 53
+            "3":
+                - 1
+                - 2
+                - 16
+            "4": 3.8.0
+            "5": 0.24.2
+            "12": 0.24.2
+            "13": linux-x86_64
+        visualize:
+            confusion_matrix:
+                panel_config:
+                    fieldSettings:
+                        Actual: Actual
+                        Predicted: Predicted
+                        nPredictions: nPredictions
+                    panelDefId: wandb/confusion_matrix/v1
+                    stringSettings:
+                        title: Confusion Matrix Curve
+                    transform:
+                        name: tableWithLeafColNames
+                    userQuery:
+                        queryFields:
+                            - args:
+                                - name: runSets
+                                  value: ${runSets}
+                              fields:
+                                - fields: []
+                                  name: id
+                                - fields: []
+                                  name: name
+                                - fields: []
+                                  name: _defaultColorIndex
+                                - args:
+                                    - name: tableKey
+                                      value: confusion_matrix_table
+                                  fields: []
+                                  name: summaryTable
+                              name: runSets
+                panel_type: Vega2
+augment:
+    value: true
+batch_size:
+    value: 32
+difficulty_scale:
+    value: 1.3
+dropout:
+    value: 0.4
+epochs:
+    value: 50
+focal_gamma:
+    value: 2
+learning_rate:
+    value: 0.001
+mixup_alpha:
+    value: 0.2
+mixup_prob:
+    value: 0.25
+model_type:
+    value: resnet
+patience:
+    value: 25
+use_focal_loss:
+    value: true
+use_mixup:
+    value: true
+use_weighted_sampler:
+    value: true
+weight_decay:
+    value: 0.0001

@@ -1,0 +1,82 @@
+_wandb:
+    value:
+        cli_version: 0.24.2
+        e:
+            eb6wad0d6ykrcxp76wptpsycn6vsl3ke:
+                args:
+                    - --data_dir
+                    - data/gtzan_mel
+                    - --epochs
+                    - "60"
+                    - --batch_size
+                    - "32"
+                codePath: main_new.py
+                codePathLocal: main_new.py
+                cpu_count: 24
+                cpu_count_logical: 24
+                cudaVersion: "12.4"
+                disk:
+                    /:
+                        total: "53675536384"
+                        used: "24895922176"
+                email: 1745494@uab.cat
+                executable: /home/iadlG016/miniconda3/envs/dl-example/bin/python
+                git:
+                    commit: e1f2abdd4f319fd0848825ef7a1c2cd0a850f12b
+                    remote: https://github.com/ML-DL-Teaching/deep-learning-project-2026-ai_nndl_group_16.git
+                gpu: NVIDIA L40S-48Q
+                gpu_count: 1
+                gpu_nvidia:
+                    - architecture: Ada
+                      cudaCores: 18176
+                      memoryTotal: "51539607552"
+                      name: NVIDIA L40S-48Q
+                      uuid: GPU-4617f61b-2208-11f1-8d6f-8badbb587cc1
+                host: VM_IA_16
+                memory:
+                    total: "68579045376"
+                os: Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.10
+                program: main_new.py
+                python: CPython 3.8.0
+                root: /home/iadlG016/deep-learning-project-2026-ai_nndl_group_16
+                startedAt: "2026-06-01T17:22:44.411536Z"
+                writerId: eb6wad0d6ykrcxp76wptpsycn6vsl3ke
+        m: []
+        python_version: 3.8.0
+        t:
+            "1":
+                - 1
+                - 41
+            "2":
+                - 1
+                - 5
+                - 41
+                - 53
+            "3":
+                - 1
+                - 2
+                - 16
+            "4": 3.8.0
+            "5": 0.24.2
+            "12": 0.24.2
+            "13": linux-x86_64
+architecture:
+    value: ImprovedCNN
+augment:
+    value: true
+batch_size:
+    value: 32
+dataset:
+    value: GTZAN
+dropout:
+    value: 0.3
+early_stop_patience:
+    value: 10
+epochs:
+    value: 60
+label_smoothing:
+    value: 0.1
+learning_rate:
+    value: 0.0003
+weight_decay:
+    value: 0.0001

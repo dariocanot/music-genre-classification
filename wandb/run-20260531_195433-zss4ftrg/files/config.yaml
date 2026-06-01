@@ -1,0 +1,76 @@
+_wandb:
+    value:
+        cli_version: 0.24.2
+        e:
+            h3gfub0zyh874rm33jpdng1cybelzkcl:
+                codePath: train.py
+                codePathLocal: train.py
+                cpu_count: 24
+                cpu_count_logical: 24
+                cudaVersion: "12.4"
+                disk:
+                    /:
+                        total: "53675536384"
+                        used: "24932376576"
+                email: dariocanot@gmail.com
+                executable: /home/iadlG016/miniconda3/envs/dl-example/bin/python
+                git:
+                    commit: 3507d9fa9e03eefe7e932885d1d117a35d168ea8
+                    remote: https://github.com/ML-DL-Teaching/deep-learning-project-2026-ai_nndl_group_16.git
+                gpu: NVIDIA L40S-48Q
+                gpu_count: 1
+                gpu_nvidia:
+                    - architecture: Ada
+                      cudaCores: 18176
+                      memoryTotal: "51539607552"
+                      name: NVIDIA L40S-48Q
+                      uuid: GPU-4617f61b-2208-11f1-8d6f-8badbb587cc1
+                host: VM_IA_16
+                memory:
+                    total: "68579045376"
+                os: Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.10
+                program: /home/iadlG016/deep-learning-project-2026-ai_nndl_group_16/train.py
+                python: CPython 3.8.0
+                root: /home/iadlG016/deep-learning-project-2026-ai_nndl_group_16
+                startedAt: "2026-05-31T17:54:33.688357Z"
+                writerId: h3gfub0zyh874rm33jpdng1cybelzkcl
+        m: []
+        python_version: 3.8.0
+        t:
+            "1":
+                - 1
+                - 5
+                - 53
+            "2":
+                - 1
+                - 5
+                - 53
+            "3":
+                - 1
+                - 16
+            "4": 3.8.0
+            "5": 0.24.2
+            "12": 0.24.2
+            "13": linux-x86_64
+architecture:
+    value: SimpleCNN
+augment:
+    value: true
+batch_size:
+    value: 32
+dataset:
+    value: FMA-Small
+dropout:
+    value: 0.3
+epochs:
+    value: 50
+label_smoothing:
+    value: 0
+learning_rate:
+    value: 0.001
+model_type:
+    value: simple
+patience:
+    value: 20
+weight_decay:
+    value: 0.0001

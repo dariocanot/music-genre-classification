@@ -1,0 +1,23 @@
+{
+  "os": "Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.10",
+  "python": "CPython 3.8.0",
+  "startedAt": "2026-06-01T16:06:31.437157Z",
+  "args": [
+    "--epochs",
+    "100",
+    "--batch_size",
+    "32"
+  ],
+  "program": "main_new.py",
+  "codePath": "main_new.py",
+  "codePathLocal": "main_new.py",
+  "git": {
+    "remote": "https://github.com/ML-DL-Teaching/deep-learning-project-2026-ai_nndl_group_16.git",
+    "commit": "e1f2abdd4f319fd0848825ef7a1c2cd0a850f12b"
+  },
+  "email": "1745494@uab.cat",
+  "root": "/home/iadlG016/deep-learning-project-2026-ai_nndl_group_16",
+  "host": "VM_IA_16",
+  "executable": "/home/iadlG016/miniconda3/envs/dl-example/bin/python",
+  "writerId": "c92zmqm3ds060fb8dn56yhbrz9aip6pa"
+}

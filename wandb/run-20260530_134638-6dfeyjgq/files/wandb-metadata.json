@@ -1,0 +1,43 @@
+{
+  "os": "Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.10",
+  "python": "CPython 3.8.0",
+  "startedAt": "2026-05-30T11:46:38.810928Z",
+  "args": [
+    "--mixup"
+  ],
+  "program": "train.py",
+  "codePath": "train.py",
+  "codePathLocal": "train.py",
+  "git": {
+    "remote": "https://github.com/ML-DL-Teaching/deep-learning-project-2026-ai_nndl_group_16.git",
+    "commit": "3507d9fa9e03eefe7e932885d1d117a35d168ea8"
+  },
+  "email": "dariocanot@gmail.com",
+  "root": "/home/iadlG016/deep-learning-project-2026-ai_nndl_group_16",
+  "host": "VM_IA_16",
+  "executable": "/home/iadlG016/miniconda3/envs/dl-example/bin/python",
+  "cpu_count": 24,
+  "cpu_count_logical": 24,
+  "gpu": "NVIDIA L40S-48Q",
+  "gpu_count": 1,
+  "disk": {
+    "/": {
+      "total": "53675536384",
+      "used": "24952348672"
+    }
+  },
+  "memory": {
+    "total": "68579045376"
+  },
+  "gpu_nvidia": [
+    {
+      "name": "NVIDIA L40S-48Q",
+      "memoryTotal": "51539607552",
+      "cudaCores": 18176,
+      "architecture": "Ada",
+      "uuid": "GPU-4617f61b-2208-11f1-8d6f-8badbb587cc1"
+    }
+  ],
+  "cudaVersion": "12.4",
+  "writerId": "45a8enaap0uirkjre72fsluk08vsel2m"
+}
