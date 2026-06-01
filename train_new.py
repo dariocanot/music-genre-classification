@@ -2,12 +2,15 @@
 train.py – Training loop for the music genre classifier.
 
 Supports:
-  • Learning rate scheduling (ReduceLROnPlateau — drops LR when val_loss stalls)
+  • CosineAnnealingLR with linear warmup for smooth LR decay
+  • Mixup training to improve inter-class decision boundaries
   • Early stopping (restores best model weights when val_acc stops improving)
+  • Gradient clipping for training stability
   • Optional wandb logging
 """
 
 import copy
+import numpy as np
 import torch
 from tqdm.auto import tqdm
 
@@ -44,11 +47,21 @@ def train(model, train_loader, val_loader, criterion, optimizer,
         wandb.watch(model, criterion, log="all", log_freq=10)
 
     # ── Learning rate scheduler ──
-    # Reduces LR by factor of 0.5 when val_loss has not improved for
-    # `patience` consecutive epochs, helping the model converge more finely
-    # in later training stages.
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", factor=0.5, patience=5,
+    # CosineAnnealingLR provides a smooth LR decay that keeps the LR
+    # productive for longer compared to ReduceLROnPlateau (which can
+    # crash the LR to near-zero too early). A 5-epoch linear warmup
+    # stabilises the initial training phase.
+    warmup_epochs = 5
+    warmup_scheduler = torch.optim.lr_scheduler.LinearLR(
+        optimizer, start_factor=0.1, end_factor=1.0, total_iters=warmup_epochs,
+    )
+    cosine_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=config.epochs - warmup_epochs, eta_min=1e-6,
+    )
+    scheduler = torch.optim.lr_scheduler.SequentialLR(
+        optimizer,
+        schedulers=[warmup_scheduler, cosine_scheduler],
+        milestones=[warmup_epochs],
     )
 
     # ── Early stopping state ──
@@ -75,17 +88,36 @@ def train(model, train_loader, val_loader, criterion, optimizer,
         for images, labels in train_loader:
             images, labels = images.to(device), labels.to(device)
 
-            # Forward
-            outputs = model(images)
-            loss = criterion(outputs, labels)
+            # Mixup: blend pairs of training examples to smooth decision
+            # boundaries between confusing genres (rock/pop, disco/country)
+            mixup_alpha = getattr(config, 'mixup_alpha', 0.3)
+            if mixup_alpha > 0:
+                lam = np.random.beta(mixup_alpha, mixup_alpha)
+                index = torch.randperm(images.size(0)).to(device)
+                mixed_images = lam * images + (1 - lam) * images[index]
+                labels_b = labels[index]
+
+                # Forward on mixed inputs
+                outputs = model(mixed_images)
+                loss = lam * criterion(outputs, labels) + (1 - lam) * criterion(outputs, labels_b)
+            else:
+                outputs = model(images)
+                loss = criterion(outputs, labels)
 
             # Backward
             optimizer.zero_grad()
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
 
             running_loss += loss.item() * images.size(0)
-            _, preds = torch.max(outputs, 1)
+            # For accuracy tracking, use the original (non-mixed) forward pass
+            if mixup_alpha > 0:
+                with torch.no_grad():
+                    clean_outputs = model(images)
+                _, preds = torch.max(clean_outputs, 1)
+            else:
+                _, preds = torch.max(outputs, 1)
             correct += (preds == labels).sum().item()
             total += labels.size(0)
 
@@ -95,8 +127,8 @@ def train(model, train_loader, val_loader, criterion, optimizer,
         # ── Validation phase ──
         val_loss, val_acc = evaluate(model, val_loader, criterion, device)
 
-        # Step the LR scheduler based on validation loss
-        scheduler.step(val_loss)
+        # Step the LR scheduler (epoch-based, not loss-based)
+        scheduler.step()
 
         history["train_loss"].append(train_loss)
         history["train_acc"].append(train_acc)
@@ -129,6 +161,9 @@ def train(model, train_loader, val_loader, criterion, optimizer,
             best_epoch = epoch + 1
             best_model_state = copy.deepcopy(model.state_dict())
             epochs_no_improve = 0
+            # Save best checkpoint to disk
+            torch.save(model.state_dict(), "best_model.pth")
+            print(f"  ✓ New best model saved (val_acc={val_acc:.4f})")
         else:
             epochs_no_improve += 1
 

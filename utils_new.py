@@ -112,37 +112,38 @@ class HardExampleMining:
         return len(self.hard_example_indices)
 
 
-def calculate_class_weights_improved(labels, device, weight_power=1.0, difficulty_scale=1.75):
+def calculate_class_weights_balanced(labels, device, genre_names=None, confusing_boost=1.15):
     """
-    Calculates the weights for each class based on the inverse of their frequency, with an optional power to smooth extreme imbalances.
+    Calculate balanced class weights using sklearn's compute_class_weight,
+    then apply a targeted boost to genres that are spectrally confusing
+    (rock, pop, disco, country) to force the model to pay more attention.
     """
+    try:
+        from sklearn.utils.class_weight import compute_class_weight
+        unique_classes = np.unique(labels)
+        weights = compute_class_weight('balanced', classes=unique_classes, y=labels)
+    except ImportError:
+        unique_classes, class_counts = np.unique(labels, return_counts=True)
+        n_samples = len(labels)
+        n_classes = len(unique_classes)
+        weights = n_samples / (n_classes * class_counts)
 
-    unique_classes, class_counts = np.unique(labels, return_counts=True)
-    
-    weights = 1.0 / np.power(class_counts, weight_power)
-    
-    if len(unique_classes) == 8:
-        hard_classes = {1, 2, 4, 6}
-    elif len(unique_classes) == 10:
-        hard_classes = {0, 2, 8, 9}  
-    else:
-        hard_classes = set()
-        
-    for i, class_id in enumerate(unique_classes):
-        if class_id in hard_classes:
-            weights[i] *= difficulty_scale
-            
-    weights = weights / weights.sum() * len(unique_classes)
-    
-    print("\n Calculated weights:")
-    print(f"  {'Clase':<8} {'Conteo':<10} {'Peso':<10} {'Ratio':<10}")
-    print("  " + "="*40)
-    
-    for class_id, count, weight in zip(unique_classes, class_counts, weights):
-        ratio = weight / weights.min()
-        marker = " HARD " if class_id in hard_classes else ""
-        print(f"  {class_id:<8} {count:<10} {weight:<10.4f} {ratio:.2f}x{marker}")
-    
+    # Boost confusing genres that share spectral characteristics
+    confusing_genres = {'rock', 'pop', 'disco', 'country'}
+    if genre_names is not None:
+        genre_list = list(genre_names)
+        for i, name in enumerate(genre_list):
+            if name.lower() in confusing_genres and i < len(weights):
+                weights[i] *= confusing_boost
+
+    print("\n Class weights (with genre-aware boosting):")
+    print(f"  {'Class':<8} {'Genre':<12} {'Weight':<10}")
+    print("  " + "="*32)
+    for i, (class_id, weight) in enumerate(zip(np.unique(labels), weights)):
+        name = genre_names[i] if genre_names is not None and i < len(genre_names) else '?'
+        marker = " ↑BOOST" if name.lower() in confusing_genres else ""
+        print(f"  {class_id:<8} {name:<12} {weight:<10.4f}{marker}")
+
     weights = torch.tensor(weights, dtype=torch.float32).to(device)
     return weights
 
@@ -206,8 +207,8 @@ def make_loader(dataset, batch_size, shuffle=True, use_weighted_sampler=False):
     return loader
 
 
-def make(config, data_dir="./data", device="cuda", use_weighted_sampler=True, 
-         use_focal_loss=True, focal_gamma=2.0):
+def make(config, data_dir="./data", device="cuda", use_weighted_sampler=False, 
+         use_focal_loss=False, focal_gamma=2.0):
     """
     Instanciar datasets, loaders, model, criterion, optimizer.
     
@@ -227,9 +228,9 @@ def make(config, data_dir="./data", device="cuda", use_weighted_sampler=True,
         train_transform = AdvancedAugment(
             prob=0.5,
             time_shift_max=5,
-            freq_shift_max=8,
-            mask_prob=0.4,
-            mask_size=16
+            freq_shift_max=5,
+            mask_prob=0.25,
+            mask_size=10
         )
     
     # Cargar datasets
@@ -261,13 +262,12 @@ def make(config, data_dir="./data", device="cuda", use_weighted_sampler=True,
     print(f"✓ Input shape: {input_shape}")
     print(f"✓ Classes: {classes}")
     
-    # Calcular pesos de clase mejorados
+    # Calculate class weights with genre-aware boosting for confusing classes
     print("\n" + "="*70)
-    class_weights = calculate_class_weights_improved(
-        train_dataset.y, 
-        device, 
-        weight_power=0.5,  # Usar 0.5 para suavizar
-        difficulty_scale=getattr(config, "difficulty_scale", 1.75)
+    class_weights = calculate_class_weights_balanced(
+        train_dataset.y, device, 
+        genre_names=train_dataset.mapping,
+        confusing_boost=getattr(config, "confusing_boost", 1.4)
     )
     print("="*70)
     
@@ -314,6 +314,7 @@ def make(config, data_dir="./data", device="cuda", use_weighted_sampler=True,
     print(f"   - Trainable: {trainable_params:,}")
     
     # Loss function
+    label_smoothing = getattr(config, "label_smoothing", 0.1)
     if use_focal_loss:
         print("\n🎯 Loss: Focal Loss (mejor para clases minoritarias)")
         criterion = FocalLoss(
@@ -322,8 +323,8 @@ def make(config, data_dir="./data", device="cuda", use_weighted_sampler=True,
             reduction='mean'
         )
     else:
-        print("\n🎯 Loss: Weighted CrossEntropyLoss")
-        criterion = nn.CrossEntropyLoss(weight=class_weights)
+        print(f"\n🎯 Loss: Weighted CrossEntropyLoss (label_smoothing={label_smoothing})")
+        criterion = nn.CrossEntropyLoss(weight=class_weights, label_smoothing=label_smoothing)
     
     # Optimizer con configuración mejorada
     optimizer = torch.optim.AdamW(

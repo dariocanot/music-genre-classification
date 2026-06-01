@@ -115,8 +115,55 @@ class SingleCNN(nn.Module):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Squeeze-and-Excitation (SE) Channel Attention
+# ──────────────────────────────────────────────────────────────────────────────
+#
+# Learns per-channel (per-frequency-filter) importance weights.
+# For mel-spectrograms, this means the model can learn to emphasize
+# the frequency bands that best distinguish confusing genre pairs
+# (e.g., bass energy for rock vs pop, guitar timbre for rock vs country).
+#
+# Reference: Hu et al., "Squeeze-and-Excitation Networks" (CVPR 2018)
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+class SqueezeExcitation(nn.Module):
+    """
+    SE block: Global pool → FC → ReLU → FC → Sigmoid → channel-wise scale.
+
+    Parameters
+    ----------
+    channels : int
+        Number of input channels.
+    reduction : int
+        Reduction ratio for the bottleneck (default: 8).
+    """
+
+    def __init__(self, channels, reduction=8):
+        super(SqueezeExcitation, self).__init__()
+        mid = max(channels // reduction, 4)  # at least 4 hidden units
+        self.squeeze = nn.AdaptiveAvgPool2d(1)
+        self.excitation = nn.Sequential(
+            nn.Linear(channels, mid, bias=False),
+            nn.ReLU(inplace=True),
+            nn.Linear(mid, channels, bias=False),
+            nn.Sigmoid(),
+        )
+
+    def forward(self, x):
+        b, c, _, _ = x.shape
+        # Squeeze: (B, C, H, W) → (B, C)
+        scale = self.squeeze(x).view(b, c)
+        # Excitation: (B, C) → (B, C)
+        scale = self.excitation(scale).view(b, c, 1, 1)
+        # Scale: channel-wise multiplication
+        return x * scale
+
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Improved CNN  –  Addresses overfitting and capacity issues observed with
 #                  the original SingleCNN on GTZAN (95% train vs 72% val).
+#                  Now with SE channel attention on deeper blocks
 # ──────────────────────────────────────────────────────────────────────────────
 #
 # Key changes vs SingleCNN:
@@ -129,6 +176,8 @@ class SingleCNN(nn.Module):
 #      acts as strong structural regularisation.
 #   5. Two-layer classifier head (128 → 64 → num_classes) with BN + Dropout
 #      between layers for better decision boundaries.
+#   6. SE attention on blocks 3 & 4 — learns which frequency bands are most
+#      discriminative for confusing genre pairs (rock/pop/country).
 # ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -201,6 +250,12 @@ class ImprovedCNN(nn.Module):
             nn.Dropout2d(dropout),
         )
 
+        # ── SE Attention on deeper blocks ──
+        # Learns per-channel importance: which frequency filters matter
+        # most for distinguishing confusing genre pairs.
+        self.se3 = SqueezeExcitation(128, reduction=8)
+        self.se4 = SqueezeExcitation(128, reduction=8)
+
         # ── Global Average Pooling ──
         # Replaces Flatten — averages each feature map into a single value.
         # Output: (batch, 128) regardless of spatial dimensions.
@@ -220,7 +275,9 @@ class ImprovedCNN(nn.Module):
         x = self.block1(x)
         x = self.block2(x)
         x = self.block3(x)
+        x = self.se3(x)           # SE attention after block 3
         x = self.block4(x)
+        x = self.se4(x)           # SE attention after block 4
         x = self.global_pool(x)
         x = self.classifier(x)
         return x
