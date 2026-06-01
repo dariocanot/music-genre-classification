@@ -255,4 +255,4 @@ def full_report(y_true, y_pred, genre_labels):
 
     print("── Confusion Matrix ──")
     cm = confusion_matrix(y_true, y_pred)
-    print(cm)
+    print(cm)
