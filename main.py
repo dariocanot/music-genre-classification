@@ -1,19 +1,19 @@
 """
-main.py – Quick 5-epoch ANN sanity check on FMA-small with wandb tracking.
+main.py – Train & evaluate the SingleCNN on FMA-small mel-spectrogram data.
 
 Usage
 ─────
-    python main.py                        # default settings
-    python main.py --epochs 10            # override epochs
-    python main.py --data_dir ./data      # custom data path
-    python main.py --no_wandb             # offline / no wandb
+    python main.py                              # defaults (./data)
+    python main.py --data_dir ./data            # explicit data path
+    python main.py --epochs 40 --batch_size 32  # override hyper-params
+    python main.py --no_wandb                   # disable wandb tracking
 
 This script:
-  1. Logs into wandb
-  2. Builds an AudioANN via utils.make()
-  3. Trains for 5 epochs, logging every metric to wandb
-  4. Runs validation and logs a confusion matrix
-  5. Prints a classification report as a quick sanity-check conclusion
+  1. (Optionally) logs into wandb
+  2. Loads pre-split FMA mel-spectrogram NPZ files from --data_dir
+  3. Builds a SingleCNN via utils.make()
+  4. Trains for the configured number of epochs
+  5. Evaluates on the held-out test set and prints a classification report
 """
 
 import os
@@ -22,11 +22,17 @@ import argparse
 
 import numpy as np
 import torch
-import wandb
 
 from train import train
 from test import test
 from utils.utils import make
+
+# Optional wandb import
+try:
+    import wandb
+    _WANDB_AVAILABLE = True
+except ImportError:
+    _WANDB_AVAILABLE = False
 
 
 # ──────────────────────────────────────────────
@@ -44,42 +50,51 @@ def seed_everything(seed: int = 42):
 # ──────────────────────────────────────────────
 # Pipeline
 # ──────────────────────────────────────────────
-def model_pipeline(cfg: dict, data_dir: str = "./data", use_wandb: bool = True):
+def model_pipeline(cfg: dict, data_dir: str = "./data",
+                   use_wandb: bool = True):
     """
-    End-to-end pipeline: init wandb → build model → train → evaluate.
+    End-to-end: init wandb → build model → train → evaluate on test set.
     """
-    init_kwargs = dict(project="fma-genre-classification", config=cfg)
-    if not use_wandb:
-        init_kwargs["mode"] = "disabled"
-
-    with wandb.init(**init_kwargs):
+    if use_wandb and _WANDB_AVAILABLE:
+        run = wandb.init(project="music-genre-cnn", config=cfg)
         config = wandb.config
+    else:
+        # Create a simple namespace so the rest of the code works identically
+        class _Cfg:
+            pass
+        config = _Cfg()
+        for k, v in cfg.items():
+            setattr(config, k, v)
+        run = None
 
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        print(f"\n[*] Device: {device}")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"\n[*] Device: {device}")
 
-        # ── Build everything ──
-        model, train_loader, val_loader, criterion, optimizer = make(
-            config, data_dir=data_dir, device=device
-        )
+    # ── Build everything ──
+    (model, train_loader, val_loader, test_loader,
+     criterion, optimizer, mapping) = make(config, data_dir=data_dir,
+                                           device=device)
 
-        # Genre labels for the confusion matrix
-        genre_labels = list(train_loader.dataset.mapping)
-        print(f"[+] Training samples : {len(train_loader.dataset):,}")
-        print(f"[+] Validation samples: {len(val_loader.dataset):,}")
-        print(f"[+] Genres ({len(genre_labels)}): {genre_labels}\n")
+    genre_labels = list(mapping)
+    print(f"[+] Training samples  : {len(train_loader.dataset):,}")
+    print(f"[+] Validation samples: {len(val_loader.dataset):,}")
+    print(f"[+] Test samples      : {len(test_loader.dataset):,}")
+    print(f"[+] Genres ({len(genre_labels)}): {genre_labels}\n")
 
-        # ── Train ──
-        history = train(
-            model, train_loader, val_loader,
-            criterion, optimizer, config,
-            device=device,
-            genre_labels=genre_labels,
-        )
+    # ── Train ──
+    history = train(
+        model, train_loader, val_loader,
+        criterion, optimizer, config,
+        device=device,
+        genre_labels=genre_labels,
+    )
 
-        # ── Final test set evaluation ──
-        print("\n-- Test-set evaluation --")
-        test(model, val_loader, device=device, save=False)
+    # ── Test-set evaluation ──
+    print("\n── Test-set evaluation ──")
+    test(model, test_loader, device=device, genre_labels=genre_labels)
+
+    if run is not None:
+        run.finish()
 
     return model, history
 
@@ -89,19 +104,23 @@ def model_pipeline(cfg: dict, data_dir: str = "./data", use_wandb: bool = True):
 # ──────────────────────────────────────────────
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Quick ANN sanity-check on FMA-small")
-    parser.add_argument("--epochs", type=int, default=15,
-                        help="Number of training epochs (default: 5)")
-    parser.add_argument("--batch_size", type=int, default=128,
-                        help="Batch size (default: 128)")
-    parser.add_argument("--learning_rate", type=float, default=1e-3,
-                        help="Adam learning rate (default: 1e-3)")
+        description="Train SingleCNN for music genre classification (FMA-small)")
+    parser.add_argument("--data_dir", type=str, default="./data",
+                        help="Path to directory with fma_mel_*.npz files (default: ./data)")
+    parser.add_argument("--epochs", type=int, default=40,
+                        help="Number of training epochs (default: 40)")
+    parser.add_argument("--batch_size", type=int, default=32,
+                        help="Batch size (default: 32)")
+    parser.add_argument("--learning_rate", type=float, default=1e-4,
+                        help="Adam learning rate (default: 1e-4)")
     parser.add_argument("--dropout", type=float, default=0.3,
                         help="Dropout probability (default: 0.3)")
-    parser.add_argument("--data_dir", type=str, default="./data",
-                        help="Path to preprocessed FMA data")
     parser.add_argument("--no_wandb", action="store_true",
                         help="Disable wandb logging")
+    parser.add_argument("--augment", action="store_true", default=True,
+                        help="Enable training data augmentation (default: True)")
+    parser.add_argument("--no_augment", action="store_true",
+                        help="Disable training data augmentation")
     args = parser.parse_args()
 
     seed_everything(42)
@@ -111,46 +130,29 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
         dropout=args.dropout,
-        model_type="ann",
+        augment=not args.no_augment,
         dataset="FMA-small",
-        architecture="AudioANN-512-256-128",
-        augment=False,  # keep augmentation off for this quick sanity check
+        architecture="SingleCNN",
     )
 
     print("=" * 60)
-    print("  FMA Genre Classification – ANN Sanity Check (5 epochs)")
+    print("  Music Genre Classification – SingleCNN (FMA-small)")
     print("=" * 60)
 
-    # Login (will use WANDB_API_KEY env var or cached creds)
-    if not args.no_wandb:
+    use_wandb = not args.no_wandb
+    if use_wandb and _WANDB_AVAILABLE:
         wandb.login()
 
     model, history = model_pipeline(
-        config, data_dir=args.data_dir, use_wandb=not args.no_wandb
+        config, data_dir=args.data_dir, use_wandb=use_wandb,
     )
 
-    # ── Quick conclusion to stdout ──
+    # ── Summary ──
     print("\n" + "=" * 60)
-    print("  CONCLUSION")
+    print("  TRAINING SUMMARY")
     print("=" * 60)
     print(f"  Final train loss : {history['train_loss'][-1]:.4f}")
     print(f"  Final train acc  : {history['train_acc'][-1]:.4f}")
     print(f"  Final val loss   : {history['val_loss'][-1]:.4f}")
     print(f"  Final val acc    : {history['val_acc'][-1]:.4f}")
-
-    val_acc = history["val_acc"][-1]
-    if val_acc > 0.40:
-        verdict = ("[OK] The dataset is well-behaved. The ANN already exceeds "
-                    "random-chance (12.5%) by a healthy margin after only "
-                    "5 epochs, indicating that the mel-spectrogram features "
-                    "carry discriminative information across genres.")
-    elif val_acc > 0.20:
-        verdict = ("[WARN] Moderate learning signal detected. The ANN is above "
-                    "chance but accuracy is modest; a CNN or CRNN architecture "
-                    "is recommended to exploit spectro-temporal structure.")
-    else:
-        verdict = ("[FAIL] The model struggles to learn. Check preprocessing, "
-                    "label distribution, and data integrity.")
-
-    print(f"\n  {verdict}")
     print("=" * 60)

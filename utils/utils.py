@@ -1,183 +1,197 @@
+"""
+utils.py – Dataset, data loading, and model/optimizer construction utilities
+for the SingleCNN music genre classifier.
+
+Data pipeline
+─────────────
+The preprocessed FMA data lives in ``data/`` as three NPZ files:
+    fma_mel_training.npz
+    fma_mel_validation.npz
+    fma_mel_test.npz
+
+Each NPZ contains:
+    mfcc      – (N, 130, 128) float32  mel-spectrogram segments
+    labels    – (N,) int64             integer genre labels
+    track_ids – (N,)                   original FMA track IDs
+    mapping   – array of genre names   e.g. ['Electronic', ..., 'Rock']
+"""
+
 import os
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
 import torch.nn as nn
-# Import model architectures safely to handle any that might be missing in models.py
-try:
-    from models.models import AudioANN
-except ImportError:
-    AudioANN = None
 
-try:
-    from models.models import ImprovedCNN
-except ImportError:
-    ImprovedCNN = None
+from models.models import SingleCNN
 
-try:
-    from models.models import SimpleCNN
-except ImportError:
-    SimpleCNN = None
 
-try:
-    from models.models import BaselineCNN
-except ImportError:
-    BaselineCNN = None
+# ──────────────────────────────────────────────────────────────────────────────
+# PyTorch Dataset for pre-split NPZ files
+# ──────────────────────────────────────────────────────────────────────────────
 
 class FMADataset(Dataset):
     """
-    Custom PyTorch Dataset for loading preprocessed FMA Mel-spectrograms.
+    Loads a single NPZ split (training / validation / test) and serves
+    (mel-spectrogram, label) pairs.
+
+    Each __getitem__ returns:
+        x : tensor of shape (1, 130, 128) — with channel dim, z-score normalised
+        y : long tensor scalar
     """
+
     def __init__(self, npz_path, transform=None):
         if not os.path.exists(npz_path):
-            raise FileNotFoundError(f"Preprocessed file not found at: {npz_path}. "
-                                    f"Please run preprocess_fma.py first.")
-            
-        print(f"Loading dataset from {npz_path}...")
+            raise FileNotFoundError(
+                f"Preprocessed file not found: {npz_path}\n"
+                f"Run preprocess_fma.py first."
+            )
+
+        print(f"Loading dataset from {npz_path} ...")
         data = np.load(npz_path, allow_pickle=True)
-        
-        # In preprocess_fma, features are saved under the key 'mfcc' (reusing Keras dataset naming)
-        self.X = data['mfcc']  # shape: (N, frames, mel_bands)
-        self.y = data['labels']  # shape: (N,)
+
+        self.X = data['mfcc']           # (N, 130, 128)
+        self.y = data['labels']         # (N,)
         self.track_ids = data['track_ids']
-        self.mapping = data['mapping']
+        self.mapping = data['mapping']  # genre names
         self.transform = transform
-        
+
     def __len__(self):
         return len(self.X)
-        
+
     def __getitem__(self, idx):
-        x = self.X[idx]  # shape: (frames, mel_bands)
-        y = self.y[idx]
-        
-        # Add channel dimension for CNN: (1, frames, mel_bands)
+        x = self.X[idx]  # (130, 128)
+
+        # Add channel dim → (1, 130, 128)
         x = np.expand_dims(x, axis=0)
-        
-        # Per-sample standardization (z-score normalization).
-        # Normalizes each sample independently — better than fixed min-max
-        # because it adapts to actual feature distributions per sample.
+
+        # Per-sample z-score normalisation
         x = (x - x.mean()) / (x.std() + 1e-6)
-        
+
         x_tensor = torch.tensor(x, dtype=torch.float32)
-        y_tensor = torch.tensor(y, dtype=torch.long)
-        
+        y_tensor = torch.tensor(self.y[idx], dtype=torch.long)
+
         if self.transform:
             x_tensor = self.transform(x_tensor)
-            
+
         return x_tensor, y_tensor
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Simple augmentation (optional, training only)
+# ──────────────────────────────────────────────────────────────────────────────
+
 class SimpleAugment(torch.nn.Module):
-    """Simple, effective data augmentation: time shift + random gain."""
+    """Time-shift + random gain augmentation."""
+
     def __init__(self, prob=0.5):
         super().__init__()
-        self.prob = prob  # Probability of applying each augmentation
+        self.prob = prob
 
     def forward(self, x):
         # x shape: (1, frames, mel_bands)
-
-        # 1. Random time shift (small, ±1 to 3 frames)
         if np.random.random() < self.prob:
-            shift = np.random.randint(-3, 4)  # -3 to +3
-            x = torch.roll(x, shift, dims=1)  # Roll along time axis
-
-        # 2. Random gain (volume variation)
+            shift = np.random.randint(-3, 4)
+            x = torch.roll(x, shift, dims=1)
         if np.random.random() < self.prob:
             gain = np.random.uniform(0.9, 1.1)
             x = x * gain
-
         return x
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Helpers
+# ──────────────────────────────────────────────────────────────────────────────
+
 def get_data(data_dir, split="training", transform=None):
-    """Load preprocessed split NPZ file and return a dataset."""
+    """Load a preprocessed NPZ split and return a FMADataset."""
     npz_path = os.path.join(data_dir, f"fma_mel_{split}.npz")
     return FMADataset(npz_path, transform=transform)
 
 
 def make_loader(dataset, batch_size, shuffle=True):
-    """Helper to create PyTorch DataLoader."""
-    loader = DataLoader(
-        dataset=dataset,
-        batch_size=batch_size, 
+    """Create a PyTorch DataLoader."""
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
         shuffle=shuffle,
-        pin_memory=True, 
-        num_workers=0  # set to 0 for maximum windows safety
+        pin_memory=True,
+        num_workers=0,  # safe on Windows
     )
-    return loader
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# High-level factory consumed by main.py
+# ──────────────────────────────────────────────────────────────────────────────
 
 def make(config, data_dir="./data", device="cuda"):
     """
-    Instantiate datasets, loaders, models, criteria, and optimizers based on config.
-    """
-    from sklearn.utils.class_weight import compute_class_weight
+    Build datasets, dataloaders, model, criterion, and optimizer.
 
-    # Simple augmentation only (time shift + random gain)
+    Parameters
+    ----------
+    config : namespace / wandb.config
+        Must expose: epochs, batch_size, learning_rate, dropout
+        Optional:    augment (bool, default True)
+    data_dir : str
+        Directory containing fma_mel_{training,validation,test}.npz
+    device : str or torch.device
+
+    Returns
+    -------
+    model, train_loader, val_loader, test_loader, criterion, optimizer, mapping
+    """
+    # ── Optional augmentation (training only) ──
     train_transform = None
     if getattr(config, "augment", True):
         train_transform = SimpleAugment(prob=0.5)
 
-    # Load Training and Validation datasets
+    # ── Datasets ──
     train_dataset = get_data(data_dir, split="training", transform=train_transform)
-    val_dataset = get_data(data_dir, split="validation")
-    
+    val_dataset   = get_data(data_dir, split="validation")
+    test_dataset  = get_data(data_dir, split="test")
+
+    # ── Loaders ──
     train_loader = make_loader(train_dataset, batch_size=config.batch_size, shuffle=True)
-    val_loader = make_loader(val_dataset, batch_size=config.batch_size, shuffle=False)
-    
-    # Get shape from first sample: x is (channels, frames, mel_bands)
+    val_loader   = make_loader(val_dataset,   batch_size=config.batch_size, shuffle=False)
+    test_loader  = make_loader(test_dataset,  batch_size=config.batch_size, shuffle=False)
+
+    # ── Input shape & classes ──
     x_sample, _ = train_dataset[0]
-    input_shape = x_sample.shape  # (1, frames, mel_bands)
-    
-    classes = len(train_dataset.mapping)
-    
-    # Model selection
-    if config.model_type == 'ann':
-        if AudioANN is None:
-            raise ImportError("AudioANN class is not defined in models/models.py")
-        # ANN expects flattened or 2D (frames, mel_bands) input
-        ann_input_shape = (input_shape[1], input_shape[2])
-        model = AudioANN(input_shape=ann_input_shape, classes=classes).to(device)
-    elif config.model_type == 'baseline':
-        if BaselineCNN is None:
-            raise ImportError("BaselineCNN class is not defined in models/models.py")
-        model = BaselineCNN(input_shape=input_shape, classes=classes).to(device)
-    elif config.model_type == 'improved':
-        if ImprovedCNN is None:
-            raise ImportError("ImprovedCNN class is not defined in models/models.py")
-        model = ImprovedCNN(input_shape=input_shape, classes=classes,
-                            dropout=getattr(config, "dropout", 0.3)).to(device)
-    else:  # default to 'simple' or fallback
-        if config.model_type == 'simple' and SimpleCNN is not None:
-            model = SimpleCNN(input_shape=input_shape, classes=classes,
-                              dropout=getattr(config, "dropout", 0.3)).to(device)
-        elif ImprovedCNN is not None:
-            # Fallback to improved if simple is not available
-            print("SimpleCNN not found. Falling back to ImprovedCNN.")
-            model = ImprovedCNN(input_shape=input_shape, classes=classes,
-                                dropout=getattr(config, "dropout", 0.3)).to(device)
-        else:
-            raise ImportError("Neither SimpleCNN nor ImprovedCNN is defined in models/models.py")
-        
-    print(f"Instantiated model type: '{config.model_type}' on device '{device}'")
+    input_shape = x_sample.shape          # (1, 130, 128)
+    num_classes = len(train_dataset.mapping)
+
+    # ── Model ──
+    model = SingleCNN(
+        input_shape=input_shape,
+        num_classes=num_classes,
+        dropout=getattr(config, "dropout", 0.3),
+    ).to(device)
+
+    print(f"\n[Model] SingleCNN on '{device}', input_shape={input_shape}, "
+          f"classes={num_classes}")
     print(model)
-    
-    # Compute class weights to handle imbalanced datasets
-    class_weights = compute_class_weight(
-        'balanced',
-        classes=np.unique(train_dataset.y),
-        y=train_dataset.y
-    )
-    class_weights = torch.tensor(class_weights, dtype=torch.float32).to(device)
-    
-    criterion = nn.CrossEntropyLoss(weight=class_weights)
-    
-    # Simpler optimizer config
-    optimizer = torch.optim.AdamW(
+
+    # ── Loss (with optional class-weight balancing) ──
+    try:
+        from sklearn.utils.class_weight import compute_class_weight
+        class_weights = compute_class_weight(
+            'balanced',
+            classes=np.unique(train_dataset.y),
+            y=train_dataset.y,
+        )
+        class_weights = torch.tensor(class_weights, dtype=torch.float32).to(device)
+        criterion = nn.CrossEntropyLoss(weight=class_weights)
+        print("[Loss] CrossEntropyLoss with balanced class weights")
+    except ImportError:
+        criterion = nn.CrossEntropyLoss()
+        print("[Loss] CrossEntropyLoss (unweighted – install sklearn for balancing)")
+
+    # ── Optimizer ──
+    optimizer = torch.optim.Adam(
         model.parameters(),
         lr=config.learning_rate,
-        weight_decay=config.weight_decay,
-        betas=(0.9, 0.999)
     )
-    
-    return model, train_loader, val_loader, criterion, optimizer
+
+    mapping = list(train_dataset.mapping)
+
+    return model, train_loader, val_loader, test_loader, criterion, optimizer, mapping
