@@ -25,8 +25,8 @@ import numpy as np
 import torch
 
 from train_new import train
-from test import test
-import utils_new
+from test.test_new import test, test_with_track_voting
+from utils import utils_new
 
 # Optional wandb import
 try:
@@ -96,7 +96,11 @@ def model_pipeline(cfg: dict, data_dir: str = "./data",
 
     # ── Test-set evaluation ──
     print("\n── Test-set evaluation ──")
-    test(model, test_loader, device=device, genre_labels=genre_labels)
+    test_track_ids = test_loader.dataset.track_ids
+    test_with_track_voting(
+        model, test_loader, device=device,
+        genre_labels=genre_labels, track_ids=test_track_ids,
+    )
 
     if run is not None:
         run.finish()
@@ -112,18 +116,18 @@ if __name__ == "__main__":
         description="Train CNN for music genre classification (GTZAN / FMA)")
     parser.add_argument("--data_dir", type=str, default="./data",
                         help="Path to directory with gtzan_mel_*.npz or fma_mel_*.npz files (default: ./data)")
-    parser.add_argument("--epochs", type=int, default=60,
-                        help="Max number of training epochs (default: 60)")
+    parser.add_argument("--epochs", type=int, default=100,
+                        help="Max number of training epochs (default: 100)")
     parser.add_argument("--batch_size", type=int, default=32,
                         help="Batch size (default: 32)")
-    parser.add_argument("--learning_rate", type=float, default=3e-4,
-                        help="Initial Adam learning rate (default: 3e-4)")
+    parser.add_argument("--learning_rate", type=float, default=1e-3,
+                        help="Initial Adam learning rate (default: 1e-3)")
     parser.add_argument("--weight_decay", type=float, default=1e-4,
                         help="Adam weight decay / L2 regularisation (default: 1e-4)")
-    parser.add_argument("--dropout", type=float, default=0.3,
-                        help="Dropout probability (default: 0.3)")
-    parser.add_argument("--early_stop_patience", type=int, default=10,
-                        help="Early stopping patience in epochs (default: 10)")
+    parser.add_argument("--dropout", type=float, default=0.25,
+                        help="Dropout probability (default: 0.25)")
+    parser.add_argument("--early_stop_patience", type=int, default=15,
+                        help="Early stopping patience in epochs (default: 15)")
     parser.add_argument("--architecture", type=str, default="ImprovedCNN",
                         choices=["ImprovedCNN", "SingleCNN"],
                         help="Model architecture (default: ImprovedCNN)")
@@ -135,6 +139,8 @@ if __name__ == "__main__":
                         help="Enable training data augmentation (default: True)")
     parser.add_argument("--no_augment", action="store_true",
                         help="Disable training data augmentation")
+    parser.add_argument("--mixup_alpha", type=float, default=0.0,
+                        help="Mixup interpolation alpha (0 to disable, default: 0.0)")
     args = parser.parse_args()
 
     seed_everything(35)
@@ -147,14 +153,15 @@ if __name__ == "__main__":
         dropout=args.dropout,
         early_stop_patience=args.early_stop_patience,
         label_smoothing=args.label_smoothing,
+        mixup_alpha=args.mixup_alpha,
         augment=not args.no_augment,
         dataset="GTZAN",
         architecture=args.architecture,
     )
 
-    print("=" * 60)
-    print(f"  Music Genre Classification – {args.architecture} (GTZAN)")
-    print("=" * 60)
+    print("\n")
+    print(f"  Music Genre Classification - {args.architecture} (GTZAN)")
+    print("\n")
 
     use_wandb = not args.no_wandb
     if use_wandb and _WANDB_AVAILABLE:
@@ -171,9 +178,9 @@ if __name__ == "__main__":
     )
 
     # ── Summary ──
-    print("\n" + "=" * 60)
+    print("\n")
     print("  TRAINING SUMMARY")
-    print("=" * 60)
+    print("\n")
     print(f"  Final train loss : {history['train_loss'][-1]:.4f}")
     print(f"  Final train acc  : {history['train_acc'][-1]:.4f}")
     print(f"  Final val loss   : {history['val_loss'][-1]:.4f}")
@@ -181,4 +188,4 @@ if __name__ == "__main__":
     best_val = max(history['val_acc'])
     best_ep  = history['val_acc'].index(best_val) + 1
     print(f"  Best val acc     : {best_val:.4f}  (epoch {best_ep})")
-    print("=" * 60)
+    print("\n")
