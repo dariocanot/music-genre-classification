@@ -17,7 +17,7 @@ import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
 from torchvision import transforms
 
-from models.models_new import SingleCNN, ImprovedCNN, ResNetCNN, FocalLoss
+from models.models import SingleCNN, ImprovedCNN, ResNetCNN, FocalLoss
 
 
 class FMADataset(Dataset):

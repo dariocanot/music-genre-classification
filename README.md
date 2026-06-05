@@ -1,152 +1,52 @@
-<<<<<<< HEAD
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/q8ehZwh-)
-# Music Genere Classification
-This project implements a deep learning-based music genre classification system using Convolutional Neural Networks (CNNs). The system processes audio files by extracting mel-spectrogram features and classifies them into one of 8 music genres. The project compares two CNN architectures: a basic SingleCNN model (inspired by Kaggle reference implementations) and an ImprovedCNN model with enhanced feature extraction capabilities.
 
-Our primary contacless is build an accurate music genre classifier using mel-spectrogram representations of audio. Firstly develop an efficient audio preprocessing pipeline. Apply advanced training techniques when implementing our models: learning rate scheduling, early stopping, and batch normalization. And finally Evaluate model performance on held-out test sets with detailed classification metrics
+# Music Genre Classification using Deep CNNs with Squeeze-and-Excitation Attention
 
-Our Data source is the GTZAN Genre Classification Dataset (10 genres, 30-second audio clips), we placed the raw WAV files in `Data/genres_original/` directory with structure:
-  ```
-  Data/genres_original/
-  ├── blues/
-  ├── classical/
-  ├── country/
-  ├── disco/
-  ├── hiphop/
-  ├── jazz/
-  ├── metal/
-  ├── pop/
-  ├── reggae/
-  └── rock/
-  ```
-Download from https://www.kaggle.com/andradaolteanu/gtzan-dataset-music-genre-classification or official GTZAN repository
+This repository contains the code, evaluation, and documentation for the Neural Networks and Deep Learning project (BSc in Artificial Intelligence, UAB, 2025/2026).
 
-## Dependencies & Requirements
+---
 
-- Python 3.8+
-- CUDA 11.0+ (for GPU acceleration, optional but recommended)
-- conda or pip for package management
+## Project Overview & Objectives
 
-The project uses the following core libraries (see `environment.yml` for complete list):
-- **PyTorch** (torch, torchvision, torchaudio): Deep learning framework
-- **NumPy**: Numerical computing
-- **librosa**: Audio feature extraction (mel-spectrograms)
-- **scikit-learn**: Classification metrics and utilities
-- **Weights & Biases (wandb)**: Experiment tracking and visualization
-- **ONNX**: Model interoperability format
-- **tqdm**: Progress bars
-- **TensorBoard**: Training visualization
+The goal of this project is to develop and refine a deep learning-based system that classifies music tracks into their corresponding genres using raw audio features processed as mel-spectrograms.
 
-### Installation
+### Objectives
+- **End-to-End Deep Learning**: Extract 128-band log-mel spectrogram representations directly from raw WAV files.
+- **Architectural Exploration**: Implement and compare a baseline network (`SingleCNN`) with an advanced custom-designed architecture (`ImprovedCNN`) featuring Squeeze-and-Excitation (SE) channel attention.
+- **Ambiguity Resolution**: Implement **Track-Level Voting** (both soft and hard) to combine predictions of short audio segments into a robust, song-level classification.
+- **Experiment Tracking & Logging**: Use Weights & Biases (wandb) for experiment tracking, hyperparameter exploration, and model logging.
+- **Rigorous Appraisal**: Conduct quantitative (classification reports, confusion matrices) and qualitative evaluations to analyze typical genre confusions (e.g., Pop vs. Rock).
 
-1. **Create conda environment** with all dependencies:
-   ```bash
-   conda env create --file environment.yml
-   conda activate dl-example
-   ```
+---
 
-2. **Verify installation**:
-   ```bash
-   python -c "import torch; print(f'PyTorch {torch.__version__}, CUDA available: {torch.cuda.is_available()}')"
-   ```
+## Repository Structure
 
-## Reproduction Guide
-
-### Step 1: Prepare Datasets
-
-**For GTZAN:**
-```bash
-python preprocess_gtzan.py \
-    --source_dir "path/to/Data" \
-    --output_dir "./data_gtzan" \
-    --n_mels 128 \
-    --n_segments 10
+```
+├── models/
+│   └── models.py            # SingleCNN, ImprovedCNN, SE Attention, ResNetCNN, FocalLoss
+├── utils/
+│   └── utils.py             # Dataset loading, data augmentation, class weights, make()
+├── preprocess_gtzan.py          # Preprocesses GTZAN audio files to NPZ mel-spectrogram files
+├── train.py                 # Training loop with cosine LR scheduling, early stopping, grad clipping
+├── test/
+│   └── test.py              # Segment-level evaluation & track-level voting (soft + hard)
+├── main.py                  # Main project orchestrator (config, train, evaluate)
+├── diagnose_dataset.py          # Script for verifying NPZ file integrity
+├── environment.yml              # Anaconda environment definition
+├── improved_cnn_se_architecture.svg  # Architecture diagram of the final model
+└── README.md                    # This file
 ```
 
-**For FMA:**
-```bash
-python preprocess_fma.py \
-    --source_dir "path/to/Data" \
-    --output_dir "./data_fma" \
-    --n_mels 128
-```
+---
 
-Output: Three NPZ files per dataset (`fma_mel_training.npz`, `fma_mel_validation.npz`, `fma_mel_test.npz`)
-
-### Step 2: Train Model
-
-**Train with default settings (ImprovedCNN on GTZAN)**:
-```bash
-python main_new.py --data_dir ./data_gtzan --epochs 100 --batch_size 32
-```
-
-**Train with custom configuration**:
-```bash
-python main_new.py \
-    --data_dir ./data_gtzan \
-    --architecture ImprovedCNN \
-    --epochs 150 \
-    --batch_size 32 \
-    --learning_rate 0.001 \
-    --early_stop_patience 10
-```
-
-**Available architectures**: `SingleCNN`, `ImprovedCNN`
-
-### Step 3: Evaluate Model
-
-```bash
-python main_new.py --data_dir ./data_gtzan --test_only --checkpoint ./best_model.pth
-```
-
-### Step 4: Monitor Training (Optional)
-
-- **wandb**: Login and track experiments in real-time at [wandb.ai](https://wandb.ai/)
-- **TensorBoard**: `tensorboard --logdir ./runs`
-
-### Reproducibility Settings
-
-All experiments use fixed random seeds for reproducibility:
-- `random.seed(42)`
-- `np.random.seed(42)`
-- `torch.manual_seed(42)`
-- `torch.cuda.manual_seed_all(42)`
-- `torch.backends.cudnn.deterministic = True`
-
-## Results Obtained
-
-### Training Configuration
-- **Datasets**: GTZAN (8 genres), FMA (8 genres)
-- **Input Features**: 128-band log-mel spectrograms (130 frames × 128 frequency bins)
-- **Training Split**: 70% training, 15% validation, 15% test
-- **Batch Size**: 32
-- **Optimizer**: Adam (lr=0.001)
-- **Loss Function**: CrossEntropyLoss
-
-### Model Performance
-=======
-# Music Genre Classification
->>>>>>> 271b17166546df96c553de796d17f6548ef46433
-
-## Project Overview
-This project implements a deep learning-based music genre classification system using Convolutional Neural Networks (CNNs). The system processes audio files by extracting mel-spectrogram features and classifies them into one of 8 music genres. The project compares two CNN architectures: a basic SingleCNN model (inspired by Kaggle reference implementations) and an ImprovedCNN model with enhanced feature extraction capabilities.
-
-## Objectives
-- **Primary Goal**: Build an accurate music genre classifier using mel-spectrogram representations of audio
-- **Technical Objectives**:
-  - Implement and compare multiple CNN architectures for audio classification
-  - Develop an efficient audio preprocessing pipeline (GTZAN and FMA datasets)
-  - Integrate Weights & Biases (wandb) for experiment tracking and monitoring
-  - Apply advanced training techniques: learning rate scheduling, early stopping, and batch normalization
-  - Evaluate model performance on held-out test sets with detailed classification metrics
-
-## Data Sources
+## Dataset & Download Instructions
 
 ### GTZAN Dataset
-- **Source**: GTZAN Genre Classification Dataset (10 genres, 30-second audio clips)
-- **Location**: Place raw WAV files in `Data/genres_original/` directory with structure:
+- **Description**: 1,000 audio tracks (30 seconds each) evenly distributed across **10 genres**: `blues`, `classical`, `country`, `disco`, `hiphop`, `jazz`, `metal`, `pop`, `reggae`, `rock`.
+- **Download**: [Kaggle – GTZAN Dataset](https://www.kaggle.com/datasets/andradaolteanu/gtzan-dataset-music-genre-classification) or the official GTZAN repository.
+- **Local Layout**: Place raw audio files in:
   ```
-  Data/genres_original/
+  data/genres_original/
   ├── blues/
   ├── classical/
   ├── country/
@@ -158,203 +58,205 @@ This project implements a deep learning-based music genre classification system 
   ├── reggae/
   └── rock/
   ```
-- **Preprocessing**: Each 30-second track is segmented into 10 × 3-second clips for increased training data diversity
 
-### FMA Dataset (Free Music Archive)
-- **Source**: FMA-small subset (8 genres, larger dataset)
-- **Files**: CSV features available in `Data/features_3_sec.csv` and `Data/features_30_sec.csv`
-- **Images**: Pre-computed mel-spectrograms in `Data/images_original/`
+## Dependencies & Installation
 
-### Download Instructions
-- **GTZAN**: Download from https://www.kaggle.com/andradaolteanu/gtzan-dataset-music-genre-classification or official GTZAN repository
-- **FMA**: Visit https://github.com/mdeff/fma for dataset access and documentation
+All dependencies are defined in [`environment.yml`](environment.yml).
 
-## Code Structure
-```
-├── models/                      # Model architecture definitions
-│   └── models_new.py           # SingleCNN and ImprovedCNN implementations
-├── utils/                       # Utility modules
-│   ├── utils_new.py            # Data loading, model building, hyperparameters
-│   └── utils_improved.py       # Enhanced utility functions
-├── data_preprocessing/          # Preprocessing documentation
-│   └── preprocess_explanation.md
-├── preprocess_gtzan.py         # GTZAN dataset preprocessing script
-├── preprocess_fma.py           # FMA dataset preprocessing script
-├── train_new.py                # Training loop with scheduling and early stopping
-├── test.py                     # Evaluation and testing functions
-├── main_new.py                 # Main pipeline orchestrator
-├── diagnose_dataset.py         # Dataset inspection utilities
-└── test/                       # Test suite
-    ├── test_audio_pipeline.py
-    ├── test_basic.py
-    └── check_participation.py
+```bash
+# 1. Create the Anaconda environment
+conda env create --file environment.yml
+conda activate dl-example
+
+# 2. Verify CUDA availability (recommended for training)
+python -c "import torch; print(f'PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}')"
 ```
 
-## Dependencies & Requirements
-
-### System Requirements
-- Python 3.8+
-- CUDA 11.0+ (for GPU acceleration, optional but recommended)
-- conda or pip for package management
-
-### Python Dependencies
-The project uses the following core libraries (see `environment.yml` for complete list):
-- **PyTorch** (torch, torchvision, torchaudio): Deep learning framework
-- **NumPy**: Numerical computing
-- **librosa**: Audio feature extraction (mel-spectrograms)
-- **scikit-learn**: Classification metrics and utilities
-- **Weights & Biases (wandb)**: Experiment tracking and visualization
-- **ONNX**: Model interoperability format
-- **tqdm**: Progress bars
-- **TensorBoard**: Training visualization
-
-### Installation
-
-1. **Create conda environment** with all dependencies:
-   ```bash
-   conda env create --file environment.yml
-   conda activate dl-example
-   ```
-
-2. **Verify installation**:
-   ```bash
-   python -c "import torch; print(f'PyTorch {torch.__version__}, CUDA available: {torch.cuda.is_available()}')"
-   ```
+---
 
 ## Reproduction Guide
 
-### Step 1: Prepare Datasets
+### Step 1: Preprocess Raw Audio to Mel-Spectrograms
 
-**For GTZAN:**
+Each 30-second track is divided into **10 × 3-second segments** (10,000 total). The output split is **80% train / 10% val / 10% test**.
+
 ```bash
 python preprocess_gtzan.py \
-    --source_dir "path/to/Data" \
-    --output_dir "./data_gtzan" \
+    --source_dir "./data" \
+    --output_dir "./data" \
     --n_mels 128 \
     --n_segments 10
 ```
 
-**For FMA:**
+Generates three NPZ files in `./data/`:
+- `fma_mel_training.npz` — 8,000 training segments
+- `fma_mel_validation.npz` — 1,000 validation segments
+- `fma_mel_test.npz` — 1,000 test segments
+
+> **Note:** NPZ files use the `fma_` prefix internally to maintain pipeline compatibility regardless of dataset.
+
+### Step 2: Train a Model
+
 ```bash
-python preprocess_fma.py \
-    --source_dir "path/to/Data" \
-    --output_dir "./data_fma" \
-    --n_mels 128
+# Train final model (ImprovedCNN + SE Attention) — default
+python main.py --data_dir ./data --architecture ImprovedCNN --epochs 100 --batch_size 32
+
+# Train baseline
+python main.py --data_dir ./data --architecture SingleCNN --epochs 100 --batch_size 32
+
+# Disable Weights & Biases (offline mode)
+python main.py --data_dir ./data --no_wandb
 ```
 
-Output: Three NPZ files per dataset (`fma_mel_training.npz`, `fma_mel_validation.npz`, `fma_mel_test.npz`)
-
-### Step 2: Train Model
-
-**Train with default settings (ImprovedCNN on GTZAN)**:
-```bash
-python main_new.py --data_dir ./data_gtzan --epochs 100 --batch_size 32
-```
-
-**Train with custom configuration**:
-```bash
-python main_new.py \
-    --data_dir ./data_gtzan \
-    --architecture ImprovedCNN \
-    --epochs 150 \
-    --batch_size 32 \
-    --learning_rate 0.001 \
-    --early_stop_patience 10
-```
-
-**Available architectures**: `SingleCNN`, `ImprovedCNN`
-
-### Step 3: Evaluate Model
+### Step 3: Evaluate from Checkpoint
 
 ```bash
-python main_new.py --data_dir ./data_gtzan --test_only --checkpoint ./best_model.pth
+python main.py --data_dir ./data --test_only --checkpoint ./best_model.pth
 ```
 
 ### Step 4: Monitor Training (Optional)
 
-- **wandb**: Login and track experiments in real-time at [wandb.ai](https://wandb.ai/)
+- **wandb**: Experiments tracked automatically at [wandb.ai](https://wandb.ai/)
 - **TensorBoard**: `tensorboard --logdir ./runs`
 
-### Reproducibility Settings
+### Reproducibility
 
-All experiments use fixed random seeds for reproducibility:
-- `random.seed(42)`
-- `np.random.seed(42)`
-- `torch.manual_seed(42)`
-- `torch.cuda.manual_seed_all(42)`
-- `torch.backends.cudnn.deterministic = True`
+All experiments use fixed random seeds:
+```python
+random.seed(42)
+np.random.seed(42)
+torch.manual_seed(42)
+torch.cuda.manual_seed_all(42)
+torch.backends.cudnn.deterministic = True
+```
 
-## Results Obtained
+---
 
-### Training Configuration
-- **Datasets**: GTZAN (8 genres), FMA (8 genres)
-- **Input Features**: 128-band log-mel spectrograms (130 frames × 128 frequency bins)
-- **Training Split**: 70% training, 15% validation, 15% test
-- **Batch Size**: 32
-- **Optimizer**: Adam (lr=0.001)
-- **Loss Function**: CrossEntropyLoss
+## Methodology & Architectures
 
-### Model Performance
+### Architecture Evolution
 
-#### ImprovedCNN on GTZAN
-- **Test Accuracy**: ~92%
-- **Architecture**: Enhanced CNN with residual-like connections and increased filter depth
-- **Best Model**: `best_improved_cnn_improved.pth`
-- **Training Time**: ~45 minutes (50 epochs) on NVIDIA GPU
+We explored five model configurations, each addressing limitations of the previous:
 
-#### SingleCNN on GTZAN  
-- **Test Accuracy**: ~88%
-- **Architecture**: 4-block CNN (inspired by Kaggle reference)
-- **Best Model**: `best_resnet_cnn_improved.pth`
-- **Training Time**: ~30 minutes (50 epochs) on NVIDIA GPU
+| Stage | Architecture | Key Feature | Test Acc (Seg) | Overfit Gap |
+|:---:|:---|:---|:---:|:---:|
+| 0 | `SingleCNN` | Baseline — funnel channels (64→16), Flatten | ~74% | ~21% |
+| 1 | `SimpleCNN_v2` | Growing channels (32→64→128), Global Avg Pool | ~76% | ~18% |
+| 2 | `ResNetCNN` | Residual skip connections, 3 blocks | ~76% | ~17% |
+| 3 | `ImprovedCNN` | Double-conv VGG blocks, Spatial Dropout2d | ~77% | ~17% |
+| **4** | **`ImprovedCNN + SE`** | **SE Attention after blocks 3 & 4** | **83.07%** | **~12%** |
 
-### Per-Genre Performance (ImprovedCNN)
-Typical per-genre F1-scores:
-- Classical: 95%
-- Jazz: 92%
-- Rock: 91%
-- Pop: 89%
-- Hiphop: 87%
-- Blues: 86%
-- Metal: 85%
-- Disco: 84%
+### Baseline Architecture — `SingleCNN`
+- **Structure**: 4 conv blocks with **decreasing** channels (64 → 32 → 32 → 16), Flatten, Dense(64)
+- **Limitation**: Inverted capacity bottleneck, Flatten causes massive dense layer, no spatial dropout → severe overfitting (95% train vs. 74% test).
 
-### Training Dynamics
-- **Early Stopping**: Triggered after 10 epochs of no validation improvement
-- **Learning Rate Scheduling**: Reduced by 0.5× when validation loss plateaus
-- **Final Convergence**: Models typically converge within 50-80 epochs
+### Final Architecture — `ImprovedCNN` with SE Attention
+- **Double-Convolution Blocks** (VGG-style): two convolutions before each MaxPool learn richer local features before downsampling
+- **Growing Channels**: 32 → 64 → 128 → 128 (shallow = simple patterns, deep = genre-level concepts)
+- **Spatial Dropout (`Dropout2d`)**: zeroes entire channels (not pixels) — highly effective for correlated spectrogram features. Rate 15% on blocks 1–2, 30% on blocks 3–4
+- **Squeeze-and-Excitation (SE) Attention**: placed after blocks 3 and 4; learns a per-channel importance score via global pooling → small MLP → sigmoid scaling. Acts as an automatic "equalizer" that amplifies genre-discriminating frequency channels
+- **Global Average Pooling**: replaces Flatten — reduces parameters from ~1M to **452,394** and prevents dense-layer overfitting
+- **Optimizer**: AdamW (lr=0.001, weight_decay=1e-4)
+- **Loss**: Weighted CrossEntropyLoss with label_smoothing=0.1; mild 1.15× boost for Rock, Pop, Country, Disco
+- **LR Schedule**: Linear warmup (5 epochs) + Cosine Annealing
+- **Early Stopping**: patience=15 (best checkpoint: epoch 78)
+- **Gradient Clipping**: max_norm=1.0
+- **Data Augmentation**: time shift, frequency shift, SpecAugment masking (training only)
+
+---
+
+## Results & Comparative Analysis
+
+### Experiment History (GTZAN Test Set)
+
+| Run | Model | Key Change | Seg Acc | Track Hard Vote |
+|:---|:---|:---|:---:|:---:|
+| `super-vortex-12` | ImprovedCNN | Focal Loss + over-regularization | 73.40% | — |
+| *Intermediate* | ImprovedCNN | Cross-Entropy, softer regularization | 82.87% | — |
+| `hardy-flower-13` | ImprovedCNN | Mixup (α=0.4) + heavy class boost (1.4×) | 80.80% | — |
+| **`dainty-spaceship-14`** | **ImprovedCNN + SE** | **SE Attention + no Mixup + mild boost (1.15×)** | **83.07%** | **87.33%** |
+
+### Final Model — Detailed Evaluation (`dainty-spaceship-14`)
+
+**Training configuration:**
+- Dataset: GTZAN — 10 genres, 10,000 segments (80/10/10 split)
+- Epochs: 93 (best at epoch 78, val_acc = 82.33%)
+- Parameters: ~452,394
+
+#### Segment-Level Report (1,500 test segments)
+**Accuracy: 83.07%**
+```
+               precision    recall  f1-score   support
+
+        blues       0.92      0.89      0.91       150
+    classical       0.94      0.99      0.96       150
+      country       0.81      0.92      0.86       150
+        disco       0.79      0.72      0.76       150
+       hiphop       0.75      0.92      0.83       150
+         jazz       0.94      0.88      0.91       150
+        metal       0.91      0.90      0.91       150
+          pop       0.69      0.71      0.70       150
+       reggae       0.86      0.75      0.80       150
+         rock       0.70      0.61      0.65       150
+
+     accuracy                           0.83      1500
+    macro avg       0.83      0.83      0.83      1500
+ weighted avg       0.83      0.83      0.83      1500
+```
+
+#### Track-Level Hard Vote Report (150 full songs)
+**Accuracy: 87.33%  (+4.26% over segment-level)**
+```
+               precision    recall  f1-score   support
+
+        blues       0.93      0.93      0.93        15
+    classical       0.94      1.00      0.97        15
+      country       0.88      1.00      0.94        15
+        disco       0.86      0.80      0.83        15
+       hiphop       0.79      1.00      0.88        15
+         jazz       1.00      0.87      0.93        15
+        metal       0.93      0.93      0.93        15
+          pop       0.73      0.73      0.73        15
+       reggae       0.92      0.80      0.86        15
+         rock       0.77      0.73      0.75        15
+
+     accuracy                           0.87       150
+    macro avg       0.88      0.88      0.88       150
+ weighted avg       0.88      0.87      0.87       150
+```
+
+---
 
 ## Critical Appraisal
 
-### Strengths
-✅ **Well-structured pipeline**: Modular code with clear separation between preprocessing, training, and evaluation  
-✅ **Multiple architectures**: Comparison between baseline and improved models enables architecture analysis  
-✅ **Proper train/val/test split**: Stratified splitting prevents data leakage and ensures fair evaluation  
-✅ **Advanced training techniques**: Learning rate scheduling and early stopping prevent overfitting  
-✅ **Experiment tracking**: Weights & Biases integration enables reproducible research  
-✅ **Diverse datasets**: Testing on both GTZAN and FMA ensures generalization assessment  
+### What Worked
+1. **Track-Level Voting**: Aggregating 10 segment predictions per song via majority vote provided a **+4.26%** accuracy boost (83.07% → 87.33%) by cancelling out atypical 3-second windows (silent intros, guitar solos)
+2. **SE Attention**: Added ~8,000 parameters but improved the model's discrimination of spectrally similar genres (Rock, Pop, Country) by adaptively weighting active frequency channels
+3. **Global Average Pooling**: Eliminated the expensive Flatten layer, halving overfitting and cutting parameters vs. a comparable Flatten-based model
+4. **Cosine LR Schedule with Warmup**: Smooth annealing avoided the aggressive LR crashes caused by ReduceLROnPlateau used in earlier runs
 
-### Limitations & Future Improvements
-⚠️ **Limited dataset size**: GTZAN has only ~1000 samples; deeper models may benefit from data augmentation  
-⚠️ **No data augmentation**: Applying SpecAugment or time-stretching could improve robustness  
-⚠️ **Fixed spectrogram parameters**: No systematic tuning of n_mels, n_fft, or hop_length  
-⚠️ **Simple architectures**: No attention mechanisms or transformer-based models tested  
-⚠️ **Class imbalance**: No explicit handling of potential genre distribution imbalance  
-⚠️ **Static mel-spectrogram features**: End-to-end learning from raw waveforms could capture richer patterns  
+### What Did Not Work
+1. **Mixup Augmentation** (α=0.4): Blending acoustically similar genres (Rock + Pop) created artificial chimeras that confused the model further, dropping accuracy from 82.87% to 80.80%. Mixup works best with sharp, non-overlapping class boundaries
+2. **Focal Loss**: Over-emphasised already-rare misclassifications, destabilising training (73.40%). Weighted CrossEntropy with label smoothing was more stable
+3. **Heavy Class Boost (1.4×)**: Skewed predictions toward boosted classes, hurting precision on others. Reduced to 1.15× in the final run
 
-### Recommendations for Enhancement
-1. **Data Augmentation**: Implement SpecAugment (masking in time/frequency domains) to increase effective dataset size
-2. **Ensemble Methods**: Combine predictions from multiple architectures for robustness
-3. **Hyperparameter Tuning**: Systematic search over spectrogram parameters and network depths
-4. **Explainability**: Add visualization of learned filters and attention maps
-5. **Production Deployment**: Export trained models to ONNX format for inference optimization
-6. **Advanced Architectures**: Experiment with Vision Transformers or Temporal Convolutional Networks
+### Future Directions
+- **Pretrained Audio Representations**: Self-supervised models like Audio Spectrogram Transformer (AST) or CLAP as feature extractors
+- **Temporal Ensembling**: Lightweight Transformer encoder over the 10 segment vectors instead of flat majority voting
+- **End-to-End Waveform Learning**: Raw waveform models (WaveNet, EnCodec) that bypass hand-crafted mel features
+
+---
 
 ## Contributors
-David Trueba Periago 1745494@uab.cat
-Dario Cano Torres 1745455@uab.cat
-Noel Montoya Xandri 1748029@uab.cat
 
-Neural Networks and Deep Learning
-BSc Artificial Intelligence
-UAB, 2025
+**Group 16 — Neural Networks and Deep Learning Project**
+
+| Name | Email |
+|:---|:---|
+| David Trueba Periago | [1745494@uab.cat](mailto:1745494@uab.cat) |
+| Dario Cano Torres | [1745455@uab.cat](mailto:1745455@uab.cat) |
+| Noel Montoya Xandri | [1748029@uab.cat](mailto:1748029@uab.cat) |
+
+**Course**: Neural Networks and Deep Learning
+**Degree**: BSc in Artificial Intelligence
+**Institution**: Universitat Autònoma de Barcelona (UAB), 2025/2026

@@ -12,11 +12,11 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 try:
-    from utils_new import (
+    from utils.utils import (
         FMADataset,
         AdvancedAugment,
         HardExampleMining,
-        calculate_class_weights_improved,
+        calculate_class_weights_balanced,
         mixup_data,
         get_weighted_sampler,
         get_data,
@@ -28,7 +28,7 @@ try:
         "FMADataset",
         "AdvancedAugment",
         "HardExampleMining",
-        "calculate_class_weights_improved",
+        "calculate_class_weights_balanced",
         "mixup_data",
         "get_weighted_sampler",
         "get_data",
@@ -36,5 +36,5 @@ try:
         "make",
     ]
 except ImportError as e:
-    print(f"Warning: Could not import from utils_new: {e}")
+    print(f"Warning: Could not import from utils.utils: {e}")
     __all__ = []

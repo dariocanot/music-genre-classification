@@ -151,3 +151,15 @@ data/*.npz
 
 # Other dataset artifacts
 features_*.csv
+
+# Weights & Biases experiment tracking artifacts
+wandb/
+
+# TensorBoard logs
+runs/
+
+# Model checkpoints (tracked manually)
+*.pth
+
+# Temporary and editor files
+.history/

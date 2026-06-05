@@ -12,9 +12,10 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 try:
-    from models_new import (
+    from models.models import (
         FocalLoss,
-        SEBlock,
+        SqueezeExcitation,
+        SingleCNN,
         ImprovedCNN,
         ResidualBlock,
         ResNetCNN,
@@ -23,12 +24,13 @@ try:
     
     __all__ = [
         "FocalLoss",
-        "SEBlock",
+        "SqueezeExcitation",
+        "SingleCNN",
         "ImprovedCNN",
         "ResidualBlock",
         "ResNetCNN",
         "SimpleCNN_v2",
     ]
 except ImportError as e:
-    print(f"Warning: Could not import from models_new: {e}")
+    print(f"Warning: Could not import from models.models: {e}")
     __all__ = []
